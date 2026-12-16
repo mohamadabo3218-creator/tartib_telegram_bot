@@ -1,0 +1,56 @@
+import logging
+import os
+from telegram import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+    Update,
+)
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    ConversationHandler,
+    MessageHandler,
+    filters,
+)
+
+# Enable logging
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
+)
+logger = logging.getLogger(__name__)
+
+# Configuration (Replace placeholders with your actual values)
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9235513562:AAGm4Q9ESOt4B8U-4N_Yq9Ud8kmqmiHG1zg")
+ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "123456789"))
+TARTIB_WEBSITE_URL = "https://sites.google.com/view/tartib"  # Replace with your exact Google Sites URL
+
+# Conversation states for Inquiry / Quote Form
+SELECT_SERVICE, FULL_NAME, COMPANY_NAME, PHONE_NUMBER, PROJECT_DETAILS = range(5)
+
+# Service Descriptions
+SERVICES_INFO = {
+    "service_erp": (
+        "🏢 *ERP Solutions (Enterprise Resource Planning)*\n\n"
+        "Streamline your entire business operations with a unified system:\n"
+        "• Accounting, Finance &amp; Tax Management\n"
+        "• Inventory, Warehouse &amp; Supply Chain Control\n"
+        "• Human Resources (HR) &amp; Payroll\n"
+        "• Custom Reporting &amp; Real-time Analytics"
+    ),
+    "service_pos": (
+        "💳 *POS Systems (Point of Sale)*\n\n"
+        "Fast, reliable retail and restaurant management:\n"
+        "• Cloud &amp; Offline Syncing Support\n"
+        "• Barcode Scanning, Receipt Printing &amp; Cash Drawer Integration\n"
+        "• Multi-branch Sales &amp; Stock Tracking\n"
+        "• Customer Loyalty &amp; Discount Management"
+    ),
+    "service_marketing": (
+        "📈 *Digital Marketing Services*\n\n"
+        "Grow your brand and reach your target audience:\n"
+        "• Social Media Management &amp; Paid Ad Campaigns (Meta, Google, TikTok)\n"
+        "• Search Engine O
