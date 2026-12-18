@@ -1,5 +1,4 @@
 import logging
-import os
 from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -17,40 +16,283 @@ from telegram.ext import (
     filters,
 )
 
-# Enable logging
+# إعداد السجلات
 logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    level=logging.INFO
 )
 logger = logging.getLogger(__name__)
 
-# Configuration (Replace placeholders with your actual values)
-BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9235513562:AAGm4Q9ESOt4B8U-4N_Yq9Ud8kmqmiHG1zg")
-ADMIN_CHAT_ID = int(os.getenv("ADMIN_CHAT_ID", "123456789"))
-TARTIB_WEBSITE_URL = "https://sites.google.com/view/tartib"  # Replace with your exact Google Sites URL
+# إعدادات البوت
+BOT_TOKEN = "9235513562:AAGm4Q9ESOt4B8U-4N_Yq9Ud8kmqmiHG1zg"
 
-# Conversation states for Inquiry / Quote Form
+ADMIN_CHAT_ID_RAW = "0"
+
+try:
+    ADMIN_CHAT_ID = int(ADMIN_CHAT_ID_RAW)
+except ValueError:
+    ADMIN_CHAT_ID = 0
+
+TARTIB_WEBSITE_URL = "https://sites.google.com/view/tartib"
+
+# حالات المحادثة
 SELECT_SERVICE, FULL_NAME, COMPANY_NAME, PHONE_NUMBER, PROJECT_DETAILS = range(5)
 
-# Service Descriptions
+# وصف الخدمات
 SERVICES_INFO = {
     "service_erp": (
-        "🏢 *ERP Solutions (Enterprise Resource Planning)*\n\n"
-        "Streamline your entire business operations with a unified system:\n"
-        "• Accounting, Finance &amp; Tax Management\n"
-        "• Inventory, Warehouse &amp; Supply Chain Control\n"
-        "• Human Resources (HR) &amp; Payroll\n"
-        "• Custom Reporting &amp; Real-time Analytics"
+        "🏢 *أنظمة تخطيط موارد المؤسسات ERP*\n\n"
+        "نساعدك على إدارة جميع أعمال شركتك من خلال نظام موحد:\n"
+        "• إدارة الحسابات والمالية والضرائب\n"
+        "• إدارة المخزون والمستودعات وسلاسل التوريد\n"
+        "• إدارة الموارد البشرية والرواتب\n"
+        "• التقارير والتحليلات الفورية"
     ),
+
     "service_pos": (
-        "💳 *POS Systems (Point of Sale)*\n\n"
-        "Fast, reliable retail and restaurant management:\n"
-        "• Cloud &amp; Offline Syncing Support\n"
-        "• Barcode Scanning, Receipt Printing &amp; Cash Drawer Integration\n"
-        "• Multi-branch Sales &amp; Stock Tracking\n"
-        "• Customer Loyalty &amp; Discount Management"
+        "💳 *أنظمة نقاط البيع POS*\n\n"
+        "إدارة سريعة واحترافية للمحلات التجارية والمطاعم:\n"
+        "• دعم العمل السحابي والعمل دون إنترنت\n"
+        "• قراءة الباركود وطباعة الفواتير\n"
+        "• إدارة المبيعات والمخزون للفروع المتعددة\n"
+        "• إدارة العملاء والخصومات وبرامج الولاء"
     ),
-    "service_marketing": 
-        "📈 *Digital Marketing Services*\n\n"
-        "Grow your brand and reach your target audience:\n"
-        "• Social Media Management &amp; Paid Ad Campaigns (Meta, Google, TikTok)\n"
-        "• Search Engine O")}
+
+    "service_marketing": (
+        "📈 *خدمات التسويق الإلكتروني*\n\n"
+        "ساعد علامتك التجارية على النمو والوصول إلى جمهورك:\n"
+        "• إدارة حسابات التواصل الاجتماعي والحملات الإعلانية\n"
+        "• تحسين محركات البحث SEO وصناعة المحتوى\n"
+        "• بناء الهوية التجارية وتحرير الفيديو والرسوم المتحركة بالذكاء الاصطناعي"
+    ),
+}
+
+# القائمة الرئيسية
+MAIN_MENU_KEYBOARD = ReplyKeyboardMarkup(
+    [
+        ["الخدمات", "طلب عرض سعر"],
+        ["الموقع الإلكتروني", "إلغاء"]
+    ],
+    resize_keyboard=True,
+)
+
+# أزرار الخدمات
+def services_inline_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("أنظمة ERP", callback_data="service_erp")],
+            [InlineKeyboardButton("أنظمة نقاط البيع POS", callback_data="service_pos")],
+            [InlineKeyboardButton("التسويق الإلكتروني", callback_data="service_marketing")],
+        ]
+    )
+
+
+# بدء البوت
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    await update.message.reply_text(
+        "أهلاً بك في *ترتيب | TARTIB*.\n"
+        "اختر الخدمة التي تحتاجها أو اطلب عرض سعر:",
+        parse_mode="Markdown",
+        reply_markup=MAIN_MENU_KEYBOARD,
+    )
+    return ConversationHandler.END
+
+
+# عرض الخدمات
+async def show_services(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text(
+        "اختر الخدمة للاطلاع على التفاصيل:",
+        reply_markup=services_inline_keyboard(),
+    )
+
+
+# تفاصيل الخدمة
+async def service_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+
+    info = SERVICES_INFO.get(
+        query.data,
+        "الخدمة غير متوفرة حالياً."
+    )
+
+    await query.edit_message_text(
+        text=info,
+        parse_mode="Markdown"
+    )
+
+
+# بدء طلب عرض السعر
+async def quote_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    await update.message.reply_text(
+        "لبدء طلب عرض السعر، اختر الخدمة المطلوبة:",
+        reply_markup=services_inline_keyboard(),
+    )
+    return SELECT_SERVICE
+
+
+# اختيار الخدمة
+async def select_service(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+
+    context.user_data["service"] = SERVICES_INFO.get(
+        query.data, "خدمة غير محددة"
+    )
+
+    await query.edit_message_text("يرجى كتابة اسمك الكامل:")
+    return FULL_NAME
+
+
+# الاسم الكامل
+async def full_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    context.user_data["full_name"] = update.message.text.strip()
+
+    await update.message.reply_text("يرجى كتابة اسم الشركة أو النشاط التجاري:")
+    return COMPANY_NAME
+
+
+# اسم الشركة
+async def company_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    context.user_data["company_name"] = update.message.text.strip()
+
+    await update.message.reply_text("يرجى كتابة رقم الهاتف للتواصل:")
+    return PHONE_NUMBER
+
+
+# رقم الهاتف
+async def phone_number(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    context.user_data["phone"] = update.message.text.strip()
+
+    await update.message.reply_text("يرجى كتابة تفاصيل المشروع باختصار:")
+    return PROJECT_DETAILS
+
+
+# تفاصيل المشروع
+async def project_details(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    context.user_data["details"] = update.message.text.strip()
+
+    data = context.user_data
+
+    summary = (
+        "📩 *طلب عرض سعر جديد*\n\n"
+        f"• الخدمة: {data.get('service')}\n"
+        f"• الاسم: {data.get('full_name')}\n"
+        f"• الشركة: {data.get('company_name')}\n"
+        f"• الهاتف: {data.get('phone')}\n"
+        f"• التفاصيل: {data.get('details')}"
+    )
+
+    if ADMIN_CHAT_ID:
+        try:
+            await context.bot.send_message(
+                chat_id=ADMIN_CHAT_ID,
+                text=summary,
+                parse_mode="Markdown"
+            )
+        except Exception as exc:
+            logger.warning("تعذر إرسال الطلب للإدارة: %s", exc)
+    else:
+        logger.warning("لم يتم تحديد رقم حساب الإدارة.")
+
+    await update.message.reply_text(
+        "✅ تم استلام طلبك بنجاح.\n"
+        "سيتواصل معك فريق ترتيب قريباً.",
+        reply_markup=MAIN_MENU_KEYBOARD,
+    )
+
+    context.user_data.clear()
+    return ConversationHandler.END
+
+
+# إلغاء الطلب
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    context.user_data.clear()
+
+    await update.message.reply_text(
+        "تم إلغاء العملية.",
+        reply_markup=MAIN_MENU_KEYBOARD
+    )
+
+    return ConversationHandler.END
+
+
+# التعامل مع القائمة الرئيسية
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    text = (update.message.text or "").strip()
+
+    if text == "الخدمات":
+        await show_services(update, context)
+
+    elif text == "الموقع الإلكتروني":
+        await update.message.reply_text(
+            f"🌐 رابط موقع ترتيب:\n{TARTIB_WEBSITE_URL}"
+        )
+
+    else:
+        await update.message.reply_text(
+            "يرجى استخدام أزرار القائمة أو كتابة /start",
+            reply_markup=MAIN_MENU_KEYBOARD
+        )
+
+
+# تشغيل البوت
+def main() -> None:
+
+    if not BOT_TOKEN or BOT_TOKEN == "PUT_YOUR_BOT_TOKEN_HERE":
+        raise RuntimeError("يرجى وضع توكن البوت الصحيح.")
+
+    app = Application.builder().token(BOT_TOKEN).build()
+
+    conv_handler = ConversationHandler(
+        entry_points=[
+            CommandHandler("quote", quote_start),
+            MessageHandler(filters.Regex("^طلب عرض سعر$"), quote_start),
+        ],
+
+        states={
+            SELECT_SERVICE: [
+                CallbackQueryHandler(select_service, pattern="^service_")
+            ],
+
+            FULL_NAME: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, full_name)
+            ],
+
+            COMPANY_NAME: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, company_name)
+            ],
+
+            PHONE_NUMBER: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, phone_number)
+            ],
+
+            PROJECT_DETAILS: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, project_details)
+            ],
+        },
+
+        fallbacks=[
+            CommandHandler("cancel", cancel),
+            MessageHandler(filters.Regex("^إلغاء$"), cancel),
+        ],
+    )
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(conv_handler)
+
+    app.add_handler(
+        CallbackQueryHandler(service_callback, pattern="^service_")
+    )
+
+    app.add_handler(
+        MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text)
+    )
+
+    logger.info("تم تشغيل بوت ترتيب بنجاح.")
+
+    app.run_polling(allowed_updates=Update.ALL_TYPES)
+
+
+if __name__ == "__main__":
+    main()
